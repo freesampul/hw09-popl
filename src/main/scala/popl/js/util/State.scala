@@ -3,13 +3,13 @@ package popl.js.util
 sealed class State[S, +R](run: S => (S,R)) {
   def apply(s: S): (S, R) = run(s)
 
-  def map[P](f: R => P): State[S,P] = 
+  infix def map[P](f: R => P): State[S,P] =
     State((s: S) => {
       val (sp, r) = run(s)
       (sp, f(r))
     })
     
-  def flatMap[P](f: R => State[S,P]): State[S,P] = 
+  infix def flatMap[P](f: R => State[S,P]): State[S,P] =
     State((s: S) => {
       val (sp, r) = run(s)
       f(r)(sp)
@@ -23,7 +23,7 @@ object State {
   def init[S]: State[S, S] = 
     State(s => (s, s))
   
-  def insert[S, R](r: R): State[S, R] = 
+  infix def insert[S, R](r: R): State[S, R] =
     // State(s => (s, r))
     init map (_ => r)
   

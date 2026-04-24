@@ -195,7 +195,7 @@ object parse extends JavaTokenParsers:
 
   def objectLiteral: Parser[Expr] =
     positioned ("{" ~> rep(fieldDecl <~ ",") ~ opt(fieldDecl) <~ "}" ^^
-        { case fs~fopt => ObjLit(Map(fs: _*) ++ fopt) }
+        { case fs~fopt => ObjLit(Map(fs*) ++ fopt) }
     )
 
   /** Type expressions */    

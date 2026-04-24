@@ -26,7 +26,7 @@ object print extends PrettyPrinter:
 
   def prettyVal(m: Mem, v: Expr): String =
     (v: @unchecked) match
-      case a @ Addr(_) if m contains a => 
+      case a @ Addr(_) if m.contains(a) =>
         m(a) match
           case v: Val => prettyVal(m, v)
           case Obj(fs) =>

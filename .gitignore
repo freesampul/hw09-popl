@@ -10,3 +10,5 @@
 **/.bloop/
 /.metals/
 .vscode/
+*.DS_Store
+.DS_Store

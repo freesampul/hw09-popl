@@ -119,26 +119,24 @@ object hw09 extends js.util.JsApp:
         // the function is potentially recursive.
         val env1 = (p, tann) match
           case (Some(f), Some(tret)) =>
-            val tprime = TFunction(xs map (_._2), tret)
+            val tprime = TFunction(xs._2, tret)
             env + (f -> (MConst, tprime))
           case (None, _) => env
           case _ => err(TUndefined, e1)
         // Bind to env2 an environment that extends env1 with bindings for xs.
-        val env2 = xs.foldLeft(env1){ 
-          case (env2, (x, t)) => env2 + (x -> (MConst, t))
-        }
+        val env2 = env1 + (xs._1 -> (MConst, xs._2))
         // Match on whether the return type is specified.
         tann match
-          case None => TFunction(xs map (_._2), typeInfer(env2, e1))
+          case None => TFunction(xs._2, typeInfer(env2, e1))
           case Some(tret) => 
             typeInfer(env2, e1) match
               case tbody if tbody == tret => 
-                TFunction(xs map (_._2), tret)
+                TFunction(xs._2, tret)
               case tbody => err(tbody, e1)
 
       case Call(e1, es) => typ(e1) match
-        case TFunction(txs, tret) if txs.length == es.length =>
-          txs.lazyZip(es).foreach(checkTyp)
+        case TFunction(txs, tret) =>
+          checkTyp(txs, es)
           tret
         case tgot => err(tgot, e1)
       
@@ -206,18 +204,18 @@ object hw09 extends js.util.JsApp:
       case BinOp(bop, e1, e2) => BinOp(bop, substX(e1), substX(e2))
       case If(b, e1, e2) => If(substX(b), substX(e1), substX(e2))
       case Call(e0, es) =>
-        Call(substX(e0), es map substX)
+        Call(substX(e0), substX(es))
       case Decl(mut, y, ed, eb) => 
         Decl(mut, y, substX(ed), if (x == y) eb else substX(eb))
       case Function(p, ys, tann, eb) => 
-        if (p.contains(x) || (ys exists (_._1 == x))) e 
+        if (p.contains(x) || ys._1 == x) e
         else Function(p, ys, tann, substX(eb))
       case ObjLit(fes) => 
         // Hint: use the 'transform' method of fes
         ???
   
   /*
-   * Big-step interpreter.
+   * Big-step monadic interpreter.
    */
   def eval(e: Expr): State[Mem, Val] =
     require(closed(e), "eval called on non-closed expression:\n" + e.prettyJS)
@@ -325,16 +323,12 @@ object hw09 extends js.util.JsApp:
       // EvalLetDecl
       case Decl(MLet, x, ed, eb) =>
         ???
-        
-      // EvalCall
-      case Call(Function(None, Nil, _, eb), Nil) =>
-        eval(eb)
-        
+
       // EvalCallConst
-      case Call(v0@Function(None, (x1, _) :: xs, _, eb), e1 :: es) =>
+      case Call(v0@Function(None, (x1, _), _, eb), e1) =>
         for
           v1 <- eval(e1)
-          v <- eval(Call(v0.copy(xs=xs, e=subst(eb, x1, v1)), es))
+          v  <- eval(subst(eb, x1, v1))
         yield v
       
       // EvalCallRec
