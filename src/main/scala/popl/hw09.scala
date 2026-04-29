@@ -64,9 +64,15 @@ object hw09 extends js.util.JsApp:
         checkTyp(TBool, e1)
       
       // TypeDerefFld
-      case UnOp(FldDeref(f), e) => 
-        ???
-        
+      case UnOp(FldDeref(f), e) =>
+        typ(e) match
+          case TObj(fts) =>
+            fts.get(f) match
+              case Some((_, t)) => t
+              case None => err(TObj(fts), e)
+          case tgot => err(tgot, e)
+
+
       case BinOp(bop, e1, e2) =>
         bop match
           case Plus =>
@@ -106,7 +112,13 @@ object hw09 extends js.util.JsApp:
                   case _ => locerr(e1)
               // TypeAssignFld
               case UnOp(FldDeref(f), e11) =>
-                ???
+                typ(e11) match
+                  case TObj(fts) =>
+                    fts.get(f) match
+                      case Some((MLet, t)) => checkTyp(t, e2)
+                      case Some(_) => locerr(e1)
+                      case None => err(TObj(fts), e11)
+                  case tgot => err(tgot, e11)
               case _ => locerr(e1)
         
       case If(e1, e2, e3) =>
