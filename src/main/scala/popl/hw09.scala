@@ -155,7 +155,7 @@ object hw09 extends js.util.JsApp:
       // TypeObj
       case ObjLit(fs) =>
         // Hint: use the 'transform' method of fes to construct a Map[Fld,Typ]
-        ???
+        TObj(fs.map { case (f, (mut, ef)) => (f, (mut, typ(ef))) })
 
       case Addr(_) | UnOp(Deref, _) =>
         throw new IllegalArgumentException("Gremlins: Encountered unexpected expression %s.".format(e))
@@ -224,7 +224,7 @@ object hw09 extends js.util.JsApp:
         else Function(p, ys, tann, substX(eb))
       case ObjLit(fes) => 
         // Hint: use the 'transform' method of fes
-        ???
+        ObjLit(fes.map { case (f, (mut, ef)) => (f, (mut, substX(ef))) })
   
   /*
    * Big-step monadic interpreter.
@@ -274,7 +274,7 @@ object hw09 extends js.util.JsApp:
 
       // EvalDerefVar  
       case UnOp(Deref, a: Addr) =>
-        ???
+        readVal(a)
       
       // EvalDerefFld
       case UnOp(FldDeref(f), e) =>
@@ -285,11 +285,25 @@ object hw09 extends js.util.JsApp:
 
       // EvalPlusNum, EvalPlusStr  
       case BinOp(Plus, e1, e2) =>
-        ???
+        for
+          v1 <- eval(e1)
+          v2 <- eval(e2)
+        yield
+          (v1, v2) match
+            case (Num(n1), Num(n2)) => Num(n1 + n2)
+            case (Str(s1), Str(s2)) => Str(s1 + s2)
+            case _ => throw StuckError(e)
 
       // EvalArith  
       case BinOp(bop@(Minus|Times|Div), e1, e2) =>
-        ???
+        for
+          n1 <- eToNum(e1)
+          n2 <- eToNum(e2)
+        yield
+          (bop: @unchecked) match
+            case Minus => Num(n1 - n2)
+            case Times => Num(n1 * n2)
+            case Div => Num(n1 / n2)
 
       // EvalAndTrue, EvalAndFalse  
       case BinOp(And, e1, e2) => 
@@ -300,11 +314,17 @@ object hw09 extends js.util.JsApp:
 
       // EvalOrTrue, EvalOrFalse
       case BinOp(Or, e1, e2) =>
-        ???
+        for
+          b <- eToBool(e1)
+          v <- if b then State.insert[Mem,Val](Bool(b)) else eval(e2)
+        yield v
 
       // EvalSeq  
       case BinOp(Seq, e1, e2) => 
-        ???
+        for
+          _ <- eval(e1)
+          v2 <- eval(e2)
+        yield v2
 
       // EvalAssignVar  
       case BinOp(Assign, UnOp(Deref, a: Addr), e2) =>
@@ -315,15 +335,33 @@ object hw09 extends js.util.JsApp:
       
       // EvalAssignFld 
       case BinOp(Assign, UnOp(FldDeref(f), e1), e2) =>
-        ???
+        for
+          a <- eToAddr(e1)
+          fs <- readObj(a)
+          v2 <- eval(e2)
+          _ <- if fs.contains(f) then
+            State.write { (m: Mem) => m + (a -> Obj(fs + (f -> v2))) }
+          else
+            throw StuckError(e)
+        yield v2
 
       // EvalEqual, EvalInequal*  
       case BinOp(bop@(Eq|Ne|Lt|Gt|Le|Ge), e1, e2) =>
-        ???
+        for
+          v1 <- eval(e1)
+          v2 <- eval(e2)
+        yield
+          (bop: @unchecked) match
+            case Eq => Bool(v1 == v2)
+            case Ne => Bool(v1 != v2)
+            case Lt | Gt | Le | Ge => Bool(inequalityVal(bop, v1, v2))
 
       // EvalIfThen, EvalIfElse  
       case If(e1, e2, e3) => 
-        ???
+        for
+          b1 <- eToBool(e1)
+          v <- if b1 then eval(e2) else eval(e3)
+        yield v
 
       // EvalConstDecl
       case Decl(MConst, x, ed, eb) =>
@@ -334,7 +372,11 @@ object hw09 extends js.util.JsApp:
 
       // EvalLetDecl
       case Decl(MLet, x, ed, eb) =>
-        ???
+        for
+          vd <- eval(ed)
+          a <- Mem.alloc(vd)
+          v <- eval(subst(eb, x, UnOp(Deref, a)))
+        yield v
 
       // EvalCallConst
       case Call(v0@Function(None, (x1, _), _, eb), e1) =>
@@ -363,12 +405,12 @@ object hw09 extends js.util.JsApp:
             // Part (1) of Problem 2(c)
             for {
               o <- sm // extract from 'sm' the field/value map 'o' constructed so far 
-              // ???
-            } yield ???
+              vi <- eval(ei)
+            } yield o + (fi -> vi)
         } flatMap {
           o =>
             // Part (2) of Problem 2(c)
-            ???
+            Mem.alloc(Obj(o))
         }
       case Var(_) | UnOp(Deref, _) | BinOp(_, _, _) => 
         throw StuckError(e) // this should never happen
